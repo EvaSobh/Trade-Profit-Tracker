@@ -1,5 +1,6 @@
 # Input/output validation
 
+import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -29,3 +30,46 @@ class CustomerCreate(BaseModel):
 class CustomerOut(CustomerCreate):
     id: int
     model_config = ConfigDict(from_attributes=True)
+
+class PurchaseCreate(BaseModel):
+    date: datetime.date
+    product_id: int
+    supplier_id: int
+    quantity: float = Field(gt=0)
+    unit_cost: float = Field(gt=0)
+
+
+class PurchaseOut(BaseModel):
+    id: int
+    date: datetime.date
+    quantity: float
+    unit_cost: float
+    product: ProductOut
+    supplier: SupplierOut
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SaleCreate(BaseModel):
+    date: datetime.date
+    product_id: int
+    customer_id: int
+    quantity: float = Field(gt=0)
+    unit_price: float = Field(gt=0)
+
+
+class SaleOut(BaseModel):
+    id: int
+    date: datetime.date
+    quantity: float
+    unit_price: float
+    product: ProductOut
+    customer: CustomerOut
+    model_config = ConfigDict(from_attributes=True)
+
+
+class StockOut(BaseModel):
+    product_id: int
+    product_name: str
+    bought: float
+    sold: float
+    in_stock: float
