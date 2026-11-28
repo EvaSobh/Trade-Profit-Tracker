@@ -1,7 +1,7 @@
 # Profit and monthly calculations
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 
 from sqlalchemy.orm import Session
 
@@ -62,3 +62,86 @@ def calculate_sale_results(db: Session) -> list[SaleResult]:
             stock[pid] = qty_on_hand - row.quantity
 
     return results
+
+@dataclass
+class MonthSummary:
+    year: int
+    month: int
+    revenue: float
+    cost_of_goods_sold: float
+    gross_profit: float
+    purchases_total: float
+    cash_flow: float
+    units_sold: float
+    sales_count: int
+
+
+def month_range(year: int, month: int):
+    """Return (first day of the month, first day of the next month)."""
+    start = datetime.date(year, month, 1)
+    if month == 12:
+        end = datetime.date(year + 1, 1, 1)
+    else:
+        end = datetime.date(year, month + 1, 1)
+    return start, end
+
+
+def previous_month(year: int, month: int):
+    if month == 1:
+        return year - 1, 12
+    return year, month - 1
+
+
+def percent_change(new: float, old: float):
+    """Percent change from old to new, or None if old is 0."""
+    if old == 0:
+        return None
+    return round((new - old) / abs(old) * 100, 1)
+
+
+def summarize_month(db: Session, year: int, month: int, sale_results):
+    start, end = month_range(year, month)
+
+    month_sales = [r for r in sale_results if start <= r.date < end]
+    revenue = sum(r.revenue for r in month_sales)
+    cogs = sum(r.cost for r in month_sales)
+    units_sold = sum(r.quantity for r in month_sales)
+
+    purchases = (
+        db.query(models.Purchase)
+        .filter(models.Purchase.date >= start, models.Purchase.date < end)
+        .all()
+    )
+    purchases_total = sum(p.quantity * p.unit_cost for p in purchases)
+
+    return MonthSummary(
+        year=year,
+        month=month,
+        revenue=round(revenue, 2),
+        cost_of_goods_sold=round(cogs, 2),
+        gross_profit=round(revenue - cogs, 2),
+        purchases_total=round(purchases_total, 2),
+        cash_flow=round(revenue - purchases_total, 2),
+        units_sold=units_sold,
+        sales_count=len(month_sales),
+    )
+
+
+def monthly_report(db: Session, year: int, month: int):
+    sale_results = calculate_sale_results(db)
+    prev_year, prev_month = previous_month(year, month)
+
+    current = summarize_month(db, year, month, sale_results)
+    previous = summarize_month(db, prev_year, prev_month, sale_results)
+
+    return {
+        "current": asdict(current),
+        "previous": asdict(previous),
+        "changes": {
+            "revenue_change_pct": percent_change(current.revenue, previous.revenue),
+            "profit_change": round(current.gross_profit - previous.gross_profit, 2),
+            "profit_change_pct": percent_change(
+                current.gross_profit, previous.gross_profit
+            ),
+        },
+    }
