@@ -13,6 +13,7 @@ class SaleResult:
     sale_id: int
     date: datetime.date
     product_id: int
+    customer_id: int
     quantity: float
     revenue: float
     cost: float
@@ -54,6 +55,7 @@ def calculate_sale_results(db: Session) -> list[SaleResult]:
                     sale_id=row.id,
                     date=row.date,
                     product_id=pid,
+                    customer_id=row.customer_id,
                     quantity=row.quantity,
                     revenue=row.quantity * row.unit_price,
                     cost=row.quantity * cost_now,
@@ -145,3 +147,46 @@ def monthly_report(db: Session, year: int, month: int):
             ),
         },
     }
+
+def profit_breakdown(db: Session, year: int, month: int, by: str):
+    """Profit per product (by='product') or per customer (by='customer')
+    for one month, best performers first."""
+    start, end = month_range(year, month)
+    results = [r for r in calculate_sale_results(db) if start <= r.date < end]
+
+    if by == "product":
+        attr = "product_id"
+        names = {p.id: p.name for p in db.query(models.Product).all()}
+    else:
+        attr = "customer_id"
+        names = {c.id: c.name for c in db.query(models.Customer).all()}
+
+    groups = {}
+    for r in results:
+        key = getattr(r, attr)
+        group = groups.setdefault(key, {"revenue": 0.0, "cost": 0.0, "units": 0.0})
+        group["revenue"] += r.revenue
+        group["cost"] += r.cost
+        group["units"] += r.quantity
+
+    rows = []
+    for key, group in groups.items():
+        profit = group["revenue"] - group["cost"]
+        rows.append(
+            {
+                "id": key,
+                "name": names.get(key, "unknown"),
+                "units_sold": group["units"],
+                "revenue": round(group["revenue"], 2),
+                "cost_of_goods_sold": round(group["cost"], 2),
+                "profit": round(profit, 2),
+                "margin_pct": (
+                    round(profit / group["revenue"] * 100, 1)
+                    if group["revenue"]
+                    else None
+                ),
+            }
+        )
+
+    rows.sort(key=lambda row: row["profit"], reverse=True)
+    return rows
