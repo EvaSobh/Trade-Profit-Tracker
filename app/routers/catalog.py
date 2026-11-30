@@ -9,8 +9,8 @@ router = APIRouter()
 
 def create_named(db: Session, model, data):
     """Create a row for any table that has a unique 'name' column."""
-    existing = db.query(model).filter(model.name == data.name).first()
-    if existing:
+    wanted = data.name.casefold()
+    if any(row.name.casefold() == wanted for row in db.query(model).all()):
         raise HTTPException(
             status_code=400,
             detail=f"{model.__name__} '{data.name}' already exists",

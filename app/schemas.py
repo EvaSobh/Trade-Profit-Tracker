@@ -1,13 +1,15 @@
 # Input/output validation
 
 import datetime
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class ProductCreate(BaseModel):
-    name: str = Field(min_length=1)
+    name: Name
     unit: str = "box"
 
 
@@ -17,7 +19,7 @@ class ProductOut(ProductCreate):
 
 
 class SupplierCreate(BaseModel):
-    name: str = Field(min_length=1)
+    name: Name
 
 
 class SupplierOut(SupplierCreate):
@@ -26,7 +28,7 @@ class SupplierOut(SupplierCreate):
 
 
 class CustomerCreate(BaseModel):
-    name: str = Field(min_length=1)
+    name: Name
 
 
 class CustomerOut(CustomerCreate):
