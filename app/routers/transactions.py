@@ -33,6 +33,37 @@ def quantity_totals(db: Session, product_id: int):
     )
     return bought, sold
 
+def check_stock_history(db: Session, product_id: int):
+    """Replay all purchases and sales of a product in date order.
+    Raise ValueError if the stock would ever go below zero."""
+    purchases = (
+        db.query(models.Purchase).filter(models.Purchase.product_id == product_id).all()
+    )
+    sales = db.query(models.Sale).filter(models.Sale.product_id == product_id).all()
+
+    # (date, order, change). On the same date, purchases (0) come before sales (1).
+    events = [(p.date, 0, p.quantity) for p in purchases]
+    events += [(s.date, 1, -s.quantity) for s in sales]
+    events.sort(key=lambda e: (e[0], e[1]))
+
+    stock = 0.0
+    for event_date, _, change in events:
+        stock += change
+        if stock < -1e-9:
+            raise ValueError(f"Stock would go negative on {event_date}")
+
+
+def save_or_rollback(db: Session, product_ids):
+    """Apply pending changes, check the stock history of each affected
+    product, and undo everything if the history would become invalid."""
+    try:
+        db.flush()
+        for product_id in set(product_ids):
+            check_stock_history(db, product_id)
+    except ValueError as error:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(error))
+    db.commit()
 
 @router.post("/purchases", response_model=schemas.PurchaseOut, status_code=201)
 def create_purchase(data: schemas.PurchaseCreate, db: Session = Depends(get_db)):
@@ -71,17 +102,9 @@ def create_sale(data: schemas.SaleCreate, db: Session = Depends(get_db)):
     get_or_404(db, models.Product, data.product_id)
     get_or_404(db, models.Customer, data.customer_id)
 
-    bought, sold = quantity_totals(db, data.product_id)
-    available = bought - sold
-    if data.quantity > available:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Not enough stock: {available} available, {data.quantity} requested",
-        )
-
     sale = models.Sale(**data.model_dump())
     db.add(sale)
-    db.commit()
+    save_or_rollback(db, [data.product_id])
     db.refresh(sale)
     return sale
 
@@ -122,3 +145,50 @@ def get_stock(db: Session = Depends(get_db)):
             )
         )
     return result
+
+@router.put("/purchases/{purchase_id}", response_model=schemas.PurchaseOut)
+def update_purchase(
+    purchase_id: int, data: schemas.PurchaseCreate, db: Session = Depends(get_db)
+):
+    purchase = get_or_404(db, models.Purchase, purchase_id)
+    get_or_404(db, models.Product, data.product_id)
+    get_or_404(db, models.Supplier, data.supplier_id)
+
+    old_product_id = purchase.product_id
+    for field, value in data.model_dump().items():
+        setattr(purchase, field, value)
+
+    save_or_rollback(db, [old_product_id, data.product_id])
+    db.refresh(purchase)
+    return purchase
+
+
+@router.delete("/purchases/{purchase_id}", status_code=204)
+def delete_purchase(purchase_id: int, db: Session = Depends(get_db)):
+    purchase = get_or_404(db, models.Purchase, purchase_id)
+    product_id = purchase.product_id
+    db.delete(purchase)
+    save_or_rollback(db, [product_id])
+
+
+@router.put("/sales/{sale_id}", response_model=schemas.SaleOut)
+def update_sale(sale_id: int, data: schemas.SaleCreate, db: Session = Depends(get_db)):
+    sale = get_or_404(db, models.Sale, sale_id)
+    get_or_404(db, models.Product, data.product_id)
+    get_or_404(db, models.Customer, data.customer_id)
+
+    old_product_id = sale.product_id
+    for field, value in data.model_dump().items():
+        setattr(sale, field, value)
+
+    save_or_rollback(db, [old_product_id, data.product_id])
+    db.refresh(sale)
+    return sale
+
+
+@router.delete("/sales/{sale_id}", status_code=204)
+def delete_sale(sale_id: int, db: Session = Depends(get_db)):
+    sale = get_or_404(db, models.Sale, sale_id)
+    product_id = sale.product_id
+    db.delete(sale)
+    save_or_rollback(db, [product_id])
