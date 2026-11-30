@@ -72,6 +72,8 @@ class MonthSummary:
     revenue: float
     cost_of_goods_sold: float
     gross_profit: float
+    expenses_total: float
+    net_profit: float
     purchases_total: float
     cash_flow: float
     units_sold: float
@@ -116,14 +118,23 @@ def summarize_month(db: Session, year: int, month: int, sale_results):
     )
     purchases_total = sum(p.quantity * p.unit_cost for p in purchases)
 
+    expenses = (
+        db.query(models.Expense)
+        .filter(models.Expense.date >= start, models.Expense.date < end)
+        .all()
+    )
+    expenses_total = sum(e.amount for e in expenses)
+
     return MonthSummary(
         year=year,
         month=month,
         revenue=round(revenue, 2),
         cost_of_goods_sold=round(cogs, 2),
         gross_profit=round(revenue - cogs, 2),
+        expenses_total=round(expenses_total, 2),
+        net_profit=round(revenue - cogs - expenses_total, 2),
         purchases_total=round(purchases_total, 2),
-        cash_flow=round(revenue - purchases_total, 2),
+        cash_flow=round(revenue - purchases_total - expenses_total, 2),
         units_sold=units_sold,
         sales_count=len(month_sales),
     )
@@ -141,9 +152,18 @@ def monthly_report(db: Session, year: int, month: int):
         "previous": asdict(previous),
         "changes": {
             "revenue_change_pct": percent_change(current.revenue, previous.revenue),
-            "profit_change": round(current.gross_profit - previous.gross_profit, 2),
-            "profit_change_pct": percent_change(
+            "gross_profit_change": round(
+                current.gross_profit - previous.gross_profit, 2
+            ),
+            "gross_profit_change_pct": percent_change(
                 current.gross_profit, previous.gross_profit
+            ),
+            "expenses_change_pct": percent_change(
+                current.expenses_total, previous.expenses_total
+            ),
+            "net_profit_change": round(current.net_profit - previous.net_profit, 2),
+            "net_profit_change_pct": percent_change(
+                current.net_profit, previous.net_profit
             ),
         },
     }
@@ -189,4 +209,21 @@ def profit_breakdown(db: Session, year: int, month: int, by: str):
         )
 
     rows.sort(key=lambda row: row["profit"], reverse=True)
+    return rows
+
+def expenses_by_category(db: Session, year: int, month: int):
+    """Total expenses per category for one month, biggest first."""
+    start, end = month_range(year, month)
+    expenses = (
+        db.query(models.Expense)
+        .filter(models.Expense.date >= start, models.Expense.date < end)
+        .all()
+    )
+
+    totals = {}
+    for e in expenses:
+        totals[e.category] = totals.get(e.category, 0.0) + e.amount
+
+    rows = [{"category": c, "total": round(t, 2)} for c, t in totals.items()]
+    rows.sort(key=lambda row: row["total"], reverse=True)
     return rows

@@ -3,6 +3,8 @@
 import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 
 class ProductCreate(BaseModel):
     name: str = Field(min_length=1)
@@ -73,3 +75,22 @@ class StockOut(BaseModel):
     bought: float
     sold: float
     in_stock: float
+
+class ExpenseCreate(BaseModel):
+    date: datetime.date
+    category: str = Field(min_length=1)
+    description: str = ""
+    amount: float = Field(gt=0)
+
+    @field_validator("category")
+    @classmethod
+    def clean_category(cls, value: str) -> str:
+        value = value.strip().capitalize()
+        if not value:
+            raise ValueError("category cannot be empty")
+        return value
+
+
+class ExpenseOut(ExpenseCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)

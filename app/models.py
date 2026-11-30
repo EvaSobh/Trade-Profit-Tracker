@@ -56,3 +56,12 @@ class Sale(Base):
 
     product = relationship("Product")
     customer = relationship("Customer")
+
+class Expense(Base):
+    __tablename__ = "expenses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    date = Column(Date, nullable=False)
+    category = Column(String, nullable=False, index=True)
+    description = Column(String, default="")
+    amount = Column(Float, nullable=False)

@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.reports import monthly_report, profit_breakdown
 
+from app.reports import monthly_report, profit_breakdown, expenses_by_category
+
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
@@ -32,3 +34,11 @@ def get_profit_by_customer(
     db: Session = Depends(get_db),
 ):
     return profit_breakdown(db, year, month, "customer")
+
+@router.get("/expenses")
+def get_expenses_by_category(
+    year: int = Query(ge=2000, le=2100),
+    month: int = Query(ge=1, le=12),
+    db: Session = Depends(get_db),
+):
+    return expenses_by_category(db, year, month)
