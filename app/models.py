@@ -5,13 +5,31 @@ from sqlalchemy.orm import relationship
 
 from app.database import Base
 
+from sqlalchemy import Column, Integer, String, Float, Date, ForeignKey, UniqueConstraint
 
-class Product(Base):
-    __tablename__ = "products"
+class ProductGroup(Base):
+    __tablename__ = "product_groups"
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, unique=True, nullable=False)
+
+
+class Product(Base):
+    __tablename__ = "products"
+    __table_args__ = (UniqueConstraint("group_id", "name"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
     unit = Column(String, default="box")
+    group_id = Column(Integer, ForeignKey("product_groups.id"), nullable=True)
+
+    group = relationship("ProductGroup")
+
+    @property
+    def display_name(self):
+        if self.group is not None:
+            return f"{self.group.name} - {self.name}"
+        return self.name
 
 
 class Supplier(Base):

@@ -1,20 +1,31 @@
 # Input/output validation
 
 import datetime
-from typing import Annotated
+from typing import Annotated, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+class ProductGroupCreate(BaseModel):
+    name: Name
+
+
+class ProductGroupOut(ProductGroupCreate):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 class ProductCreate(BaseModel):
     name: Name
     unit: str = "box"
+    group_id: Optional[int] = None
 
 
 class ProductOut(ProductCreate):
     id: int
+    display_name: str
     model_config = ConfigDict(from_attributes=True)
 
 
