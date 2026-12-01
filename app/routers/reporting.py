@@ -42,3 +42,11 @@ def get_expenses_by_category(
     db: Session = Depends(get_db),
 ):
     return expenses_by_category(db, year, month)
+
+@router.get("/by-group")
+def get_profit_by_group(
+    year: int = Query(ge=2000, le=2100),
+    month: int = Query(ge=1, le=12),
+    db: Session = Depends(get_db),
+):
+    return profit_breakdown(db, year, month, "group")

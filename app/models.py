@@ -1,6 +1,6 @@
 # Tables
 
-from sqlalchemy import Column, Integer, String, Float, Date, ForeignKey
+from sqlalchemy import Column, Integer, String, Float, Date, Boolean, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -12,6 +12,7 @@ class ProductGroup(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, unique=True, nullable=False)
+    archived = Column(Boolean, default=False, nullable=False)
 
 
 class Product(Base):
@@ -22,6 +23,7 @@ class Product(Base):
     name = Column(String, nullable=False)
     unit = Column(String, default="box")
     group_id = Column(Integer, ForeignKey("product_groups.id"), nullable=True)
+    archived = Column(Boolean, default=False, nullable=False)
 
     group = relationship("ProductGroup")
 

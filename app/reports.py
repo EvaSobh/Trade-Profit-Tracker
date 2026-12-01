@@ -168,27 +168,18 @@ def monthly_report(db: Session, year: int, month: int):
         },
     }
 
-def profit_breakdown(db: Session, year: int, month: int, by: str):
-    """Profit per product (by='product') or per customer (by='customer')
-    for one month, best performers first."""
-    start, end = month_range(year, month)
-    results = [r for r in calculate_sale_results(db) if start <= r.date < end]
-
-    if by == "product":
-        attr = "product_id"
-        names = {p.id: p.name for p in db.query(models.Product).all()}
-    else:
-        attr = "customer_id"
-        names = {c.id: c.name for c in db.query(models.Customer).all()}
-
+def _accumulate(results, key_of):
+    """Add up revenue, cost and units per key (a product, customer or group)."""
     groups = {}
     for r in results:
-        key = getattr(r, attr)
-        group = groups.setdefault(key, {"revenue": 0.0, "cost": 0.0, "units": 0.0})
+        group = groups.setdefault(key_of(r), {"revenue": 0.0, "cost": 0.0, "units": 0.0})
         group["revenue"] += r.revenue
         group["cost"] += r.cost
         group["units"] += r.quantity
+    return groups
 
+
+def _build_rows(groups, names):
     rows = []
     for key, group in groups.items():
         profit = group["revenue"] - group["cost"]
@@ -207,8 +198,33 @@ def profit_breakdown(db: Session, year: int, month: int, by: str):
                 ),
             }
         )
-
     rows.sort(key=lambda row: row["profit"], reverse=True)
+    return rows
+
+
+def profit_breakdown(db: Session, year: int, month: int, by: str):
+    """Profit per customer, per item, or per group (with its items nested)
+    for one month, best performers first."""
+    start, end = month_range(year, month)
+    results = [r for r in calculate_sale_results(db) if start <= r.date < end]
+
+    if by == "customer":
+        names = {c.id: c.name for c in db.query(models.Customer).all()}
+        return _build_rows(_accumulate(results, lambda r: r.customer_id), names)
+
+    products = db.query(models.Product).all()
+    item_names = {p.id: p.display_name for p in products}
+    items = _build_rows(_accumulate(results, lambda r: r.product_id), item_names)
+    if by == "product":
+        return items
+
+    # by == "group": roll the items up, and keep them underneath for drill-down
+    group_of = {p.id: p.group_id for p in products}
+    group_names = {g.id: g.name for g in db.query(models.ProductGroup).all()}
+    group_names[None] = "Ungrouped"
+    rows = _build_rows(_accumulate(results, lambda r: group_of.get(r.product_id)), group_names)
+    for row in rows:
+        row["items"] = [item for item in items if group_of.get(item["id"]) == row["id"]]
     return rows
 
 def expenses_by_category(db: Session, year: int, month: int):

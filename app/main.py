@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app import config
 from app.database import engine, Base
 from app import models
 from app.routers import catalog, transactions, reporting, expenses
@@ -11,7 +12,7 @@ logger = logging.getLogger("trade_tracker")
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Trade & Profit Tracker")
+app = FastAPI(title=config.COMPANY_NAME)
 app.include_router(catalog.router)
 app.include_router(transactions.router)
 app.include_router(reporting.router)
@@ -27,3 +28,11 @@ async def unhandled_error(request: Request, exc: Exception):
 @app.get("/")
 def root():
     return {"status": "ok"}
+
+
+@app.get("/settings")
+def get_settings():
+    return {
+        "company_name": config.COMPANY_NAME,
+        "currency_symbol": config.CURRENCY_SYMBOL,
+    }

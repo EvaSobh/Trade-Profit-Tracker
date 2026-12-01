@@ -14,6 +14,7 @@ class ProductGroupCreate(BaseModel):
 
 class ProductGroupOut(ProductGroupCreate):
     id: int
+    archived: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -26,6 +27,7 @@ class ProductCreate(BaseModel):
 class ProductOut(ProductCreate):
     id: int
     display_name: str
+    archived: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -85,9 +87,19 @@ class SaleOut(BaseModel):
 class StockOut(BaseModel):
     product_id: int
     product_name: str
+    group_id: Optional[int] = None
     bought: float
     sold: float
     in_stock: float
+
+
+class GroupStockOut(BaseModel):
+    group_id: Optional[int] = None
+    group_name: str
+    bought: float
+    sold: float
+    in_stock: float
+    items: list[StockOut]
 
 class ExpenseCreate(BaseModel):
     date: datetime.date
