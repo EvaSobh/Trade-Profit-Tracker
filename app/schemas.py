@@ -146,3 +146,38 @@ class CustomerBalanceOut(BaseModel):
     total_sales: float
     total_paid: float
     balance: float
+
+class StatementLineOut(BaseModel):
+    date: datetime.date
+    type: str
+    description: str
+    debit: float
+    credit: float
+    balance: float
+
+
+class StatementOut(BaseModel):
+    customer_id: int
+    customer_name: str
+    date_from: Optional[datetime.date] = None
+    date_to: Optional[datetime.date] = None
+    opening_balance: float
+    total_sales: float
+    total_paid: float
+    closing_balance: float
+    lines: list[StatementLineOut]
+
+
+class DebtOut(BaseModel):
+    customer_id: int
+    customer_name: str
+    balance: float
+    oldest_unpaid_date: datetime.date
+    days_outstanding: int
+    age_buckets: dict[str, float]
+
+
+class DebtsOut(BaseModel):
+    as_of: datetime.date
+    total_owed: float
+    customers: list[DebtOut]

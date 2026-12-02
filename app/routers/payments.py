@@ -1,7 +1,7 @@
 import datetime
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app import accounts, models, schemas
@@ -61,3 +61,25 @@ def delete_payment(payment_id: int, db: Session = Depends(get_db)):
 @router.get("/customers/balances", response_model=list[schemas.CustomerBalanceOut])
 def get_customer_balances(db: Session = Depends(get_db)):
     return accounts.customer_balances(db)
+
+
+@router.get("/customers/debts", response_model=schemas.DebtsOut)
+def get_debts(
+    as_of: Optional[datetime.date] = None,
+    sort_by: Literal["amount", "age"] = "amount",
+    db: Session = Depends(get_db),
+):
+    return accounts.outstanding_debts(db, as_of or datetime.date.today(), sort_by)
+
+
+@router.get("/customers/{customer_id}/statement", response_model=schemas.StatementOut)
+def get_statement(
+    customer_id: int,
+    date_from: Optional[datetime.date] = None,
+    date_to: Optional[datetime.date] = None,
+    db: Session = Depends(get_db),
+):
+    customer = get_or_404(db, models.Customer, customer_id)
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(status_code=400, detail="date_from must not be after date_to")
+    return accounts.customer_statement(db, customer, date_from, date_to)
