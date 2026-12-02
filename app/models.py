@@ -85,3 +85,14 @@ class Expense(Base):
     category = Column(String, nullable=False, index=True)
     description = Column(String, default="")
     amount = Column(Float, nullable=False)
+
+class Payment(Base):
+    __tablename__ = "payments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    date = Column(Date, nullable=False)
+    amount = Column(Float, nullable=False)
+    note = Column(String, default="")
+
+    customer_id = Column(Integer, ForeignKey("customers.id"), nullable=False)
+    customer = relationship("Customer")

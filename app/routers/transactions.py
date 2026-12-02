@@ -111,8 +111,24 @@ def create_sale(data: schemas.SaleCreate, db: Session = Depends(get_db)):
     get_active_product(db, data.product_id)
     get_or_404(db, models.Customer, data.customer_id)
 
-    sale = models.Sale(**data.model_dump())
+    total = round(data.quantity * data.unit_price, 2)
+    if data.amount_paid > total + 0.005:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Amount paid ({data.amount_paid}) is more than the sale total ({total})",
+        )
+
+    sale = models.Sale(**data.model_dump(exclude={"amount_paid"}))
     db.add(sale)
+    if data.amount_paid > 0:
+        db.add(
+            models.Payment(
+                date=data.date,
+                customer_id=data.customer_id,
+                amount=data.amount_paid,
+                note="Paid at time of sale",
+            )
+        )
     save_or_rollback(db, [data.product_id])
     db.refresh(sale)
     return sale
@@ -217,7 +233,7 @@ def delete_purchase(purchase_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/sales/{sale_id}", response_model=schemas.SaleOut)
-def update_sale(sale_id: int, data: schemas.SaleCreate, db: Session = Depends(get_db)):
+def update_sale(sale_id: int, data: schemas.SaleBase, db: Session = Depends(get_db)):
     sale = get_or_404(db, models.Sale, sale_id)
     get_or_404(db, models.Product, data.product_id)
     get_or_404(db, models.Customer, data.customer_id)

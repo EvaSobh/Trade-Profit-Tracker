@@ -6,7 +6,8 @@ from fastapi.responses import JSONResponse
 from app import config
 from app.database import engine, Base
 from app import models
-from app.routers import catalog, transactions, reporting, expenses
+
+from app.routers import catalog, transactions, reporting, expenses, payments
 
 logger = logging.getLogger("trade_tracker")
 
@@ -17,6 +18,7 @@ app.include_router(catalog.router)
 app.include_router(transactions.router)
 app.include_router(reporting.router)
 app.include_router(expenses.router)
+app.include_router(payments.router)
 
 
 @app.exception_handler(Exception)

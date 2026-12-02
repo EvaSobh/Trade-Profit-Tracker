@@ -66,12 +66,16 @@ class PurchaseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class SaleCreate(BaseModel):
+class SaleBase(BaseModel):
     date: datetime.date
     product_id: int
     customer_id: int
     quantity: float = Field(gt=0)
     unit_price: float = Field(gt=0)
+
+
+class SaleCreate(SaleBase):
+    amount_paid: float = Field(default=0, ge=0)
 
 
 class SaleOut(BaseModel):
@@ -119,3 +123,26 @@ class ExpenseCreate(BaseModel):
 class ExpenseOut(ExpenseCreate):
     id: int
     model_config = ConfigDict(from_attributes=True)
+
+class PaymentCreate(BaseModel):
+    date: datetime.date
+    customer_id: int
+    amount: float = Field(gt=0)
+    note: str = ""
+
+
+class PaymentOut(BaseModel):
+    id: int
+    date: datetime.date
+    amount: float
+    note: str
+    customer: CustomerOut
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CustomerBalanceOut(BaseModel):
+    customer_id: int
+    customer_name: str
+    total_sales: float
+    total_paid: float
+    balance: float

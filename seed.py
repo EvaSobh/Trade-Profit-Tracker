@@ -108,13 +108,16 @@ def generate_expenses(rng):
 
 
 def reset_database(db):
-    for model in (models.Sale, models.Purchase, models.Expense, models.Customer,
+    for model in (models.Payment, models.Sale, models.Purchase, models.Expense, models.Customer,
                   models.Supplier, models.Product, models.ProductGroup):
         db.query(model).delete()
     db.commit()
 
 
 def main():
+    tables = (models.Payment, models.ProductGroup, models.Product, models.Supplier,
+          models.Customer, models.Purchase, models.Sale, models.Expense)
+    
     parser = argparse.ArgumentParser(description="Fill the database with sample data.")
     parser.add_argument("--reset", action="store_true",
                         help="delete ALL existing data before seeding")
@@ -162,7 +165,6 @@ def main():
               f"{len(sales)} sales, {len(expenses)} expenses.")
     finally:
         db.close()
-
 
 if __name__ == "__main__":
     main()
