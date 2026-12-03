@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 
+from app.accounts import outstanding_debts
 
 @dataclass
 class SaleResult:
@@ -70,6 +71,8 @@ class MonthSummary:
     year: int
     month: int
     revenue: float
+    money_received: float
+    still_owed: float
     cost_of_goods_sold: float
     gross_profit: float
     expenses_total: float
@@ -125,16 +128,28 @@ def summarize_month(db: Session, year: int, month: int, sale_results):
     )
     expenses_total = sum(e.amount for e in expenses)
 
+    payments = (
+        db.query(models.Payment)
+        .filter(models.Payment.date >= start, models.Payment.date < end)
+        .all()
+    )
+    money_received = sum(p.amount for p in payments)
+
+    month_end = end - datetime.timedelta(days=1)
+    still_owed = outstanding_debts(db, month_end)["total_owed"]
+
     return MonthSummary(
         year=year,
         month=month,
         revenue=round(revenue, 2),
+        money_received=round(money_received, 2),
+        still_owed=round(still_owed, 2),
         cost_of_goods_sold=round(cogs, 2),
         gross_profit=round(revenue - cogs, 2),
         expenses_total=round(expenses_total, 2),
         net_profit=round(revenue - cogs - expenses_total, 2),
         purchases_total=round(purchases_total, 2),
-        cash_flow=round(revenue - purchases_total - expenses_total, 2),
+        cash_flow=round(money_received - purchases_total - expenses_total, 2),
         units_sold=units_sold,
         sales_count=len(month_sales),
     )
@@ -152,6 +167,10 @@ def monthly_report(db: Session, year: int, month: int):
         "previous": asdict(previous),
         "changes": {
             "revenue_change_pct": percent_change(current.revenue, previous.revenue),
+            "money_received_change_pct": percent_change(
+                current.money_received, previous.money_received
+            ),
+            "still_owed_change": round(current.still_owed - previous.still_owed, 2),
             "gross_profit_change": round(
                 current.gross_profit - previous.gross_profit, 2
             ),

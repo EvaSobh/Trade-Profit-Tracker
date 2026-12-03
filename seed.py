@@ -36,6 +36,15 @@ SUPPLIERS = ["Lviv Cosmetics", "Kyiv Wholesale", "Odesa Imports"]
 CUSTOMERS = ["Corner Store", "Mini Market", "Fresh Mart", "City Pharmacy", "Green Shop"]
 MONTHS = [(2026, 9), (2026, 10), (2026, 11)]
 
+# How each shop pays. Corner Store pays in full on the day of each sale.
+# The others settle up once a month: (share of what they owe, first day, last day).
+CASH_CUSTOMERS = {"Corner Store"}
+SETTLEMENTS = {
+    "Mini Market": (1.0, 24, 28),    # pays everything, near the end of the month
+    "Fresh Mart": (0.6, 15, 25),     # pays about 60% of what it owes
+    "City Pharmacy": (0.8, 5, 12),   # pays 80% early in the month
+    "Green Shop": (0.3, 18, 22),     # pays a little in the first month, then stops
+}
 
 def generate_trades(rng, specs, suppliers, customers):
     """Create purchases and sales. A sale is only kept if enough
@@ -106,6 +115,40 @@ def generate_expenses(rng):
                          "amount": round(rng.uniform(60, 180), 2)})
     return rows
 
+def generate_payments(rng, sales, customers):
+    """Create payments that follow each shop's habits."""
+    payments = []
+    for customer in customers:
+        own_sales = [s for s in sales if s["customer_id"] == customer.id]
+
+        if customer.name in CASH_CUSTOMERS:
+            for sale in own_sales:
+                payments.append({
+                    "date": sale["date"],
+                    "customer_id": customer.id,
+                    "amount": round(sale["quantity"] * sale["unit_price"], 2),
+                    "note": "Paid at time of sale",
+                })
+        elif customer.name in SETTLEMENTS:
+            share, first_day, last_day = SETTLEMENTS[customer.name]
+            paid = 0.0
+            for year, month in MONTHS:
+                pay_date = datetime.date(year, month, rng.randint(first_day, last_day))
+                bought = sum(
+                    s["quantity"] * s["unit_price"] for s in own_sales if s["date"] <= pay_date
+                )
+                amount = round((bought - paid) * share, 2)
+                if amount > 0:
+                    payments.append({
+                        "date": pay_date,
+                        "customer_id": customer.id,
+                        "amount": amount,
+                        "note": "Monthly payment",
+                    })
+                    paid += amount
+                if customer.name == "Green Shop":
+                    break  # pays only once
+    return payments
 
 def reset_database(db):
     for model in (models.Payment, models.Sale, models.Purchase, models.Expense, models.Customer,
@@ -154,15 +197,17 @@ def main():
 
         purchases, sales = generate_trades(rng, specs, suppliers, customers)
         expenses = generate_expenses(rng)
+        payments = generate_payments(rng, sales, customers)
 
         db.add_all([models.Purchase(**p) for p in purchases])
         db.add_all([models.Sale(**s) for s in sales])
         db.add_all([models.Expense(**e) for e in expenses])
+        db.add_all([models.Payment(**p) for p in payments])
         db.commit()
 
         print(f"Done: {len(groups)} groups, {len(specs)} items, {len(suppliers)} suppliers, "
               f"{len(customers)} customers, {len(purchases)} purchases, "
-              f"{len(sales)} sales, {len(expenses)} expenses.")
+              f"{len(sales)} sales, {len(expenses)} expenses, {len(payments)} payments.")
     finally:
         db.close()
 
