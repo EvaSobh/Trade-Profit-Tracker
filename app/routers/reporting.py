@@ -6,6 +6,16 @@ from app.reports import monthly_report, profit_breakdown
 
 from app.reports import monthly_report, profit_breakdown, expenses_by_category
 
+import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from app import analytics
+from app.database import get_db
+from app.reports import monthly_report, profit_breakdown, expenses_by_category
+
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
@@ -50,3 +60,59 @@ def get_profit_by_group(
     db: Session = Depends(get_db),
 ):
     return profit_breakdown(db, year, month, "group")
+
+def check_range(date_from: datetime.date, date_to: datetime.date):
+    if date_from > date_to:
+        raise HTTPException(status_code=400, detail="date_from must not be after date_to")
+    if date_from.year < 2000 or date_to.year > 2100:
+        raise HTTPException(status_code=400, detail="Dates must be between 2000 and 2100")
+
+
+@router.get("/summary")
+def get_summary(
+    date_from: datetime.date,
+    date_to: datetime.date,
+    db: Session = Depends(get_db),
+):
+    check_range(date_from, date_to)
+    data = analytics.load_report_data(db)
+    return analytics.compare_periods(data, date_from, date_to)
+
+
+@router.get("/yearly")
+def get_yearly(year: int = Query(ge=2001, le=2100), db: Session = Depends(get_db)):
+    data = analytics.load_report_data(db)
+    return analytics.yearly_report(data, year)
+
+
+@router.get("/top-products")
+def get_top_products(
+    date_from: datetime.date,
+    date_to: datetime.date,
+    sort_by: Literal["profit", "units", "revenue"] = "profit",
+    level: Literal["item", "group"] = "item",
+    order: Literal["best", "worst"] = "best",
+    limit: int = Query(default=10, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    check_range(date_from, date_to)
+    data = analytics.load_report_data(db)
+    return analytics.ranking(
+        data, date_from, date_to, "product", sort_by, level, order, limit
+    )
+
+
+@router.get("/top-customers")
+def get_top_customers(
+    date_from: datetime.date,
+    date_to: datetime.date,
+    sort_by: Literal["profit", "revenue"] = "profit",
+    order: Literal["best", "worst"] = "best",
+    limit: int = Query(default=10, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    check_range(date_from, date_to)
+    data = analytics.load_report_data(db)
+    return analytics.ranking(
+        data, date_from, date_to, "customer", sort_by, "item", order, limit
+    )
