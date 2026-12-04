@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app import models, schemas
+from app import analytics, config, models, schemas
 from app.database import get_db
 from app.routers.transactions import get_or_404
 
@@ -54,3 +54,8 @@ def delete_expense(expense_id: int, db: Session = Depends(get_db)):
     expense = get_or_404(db, models.Expense, expense_id)
     db.delete(expense)
     db.commit()
+
+@router.get("/expenses/categories")
+def list_expense_categories(db: Session = Depends(get_db)):
+    expenses = db.query(models.Expense).all()
+    return analytics.expense_categories(expenses, config.DEFAULT_EXPENSE_CATEGORIES)

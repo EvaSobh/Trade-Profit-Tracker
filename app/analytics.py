@@ -430,3 +430,138 @@ def price_comparison(data: ReportData, date_from: datetime.date, date_to: dateti
         "supplier_scores": summary,
         "items": items,
     }
+
+# ---------- Expense reports ----------
+
+
+def _months_between(date_from: datetime.date, date_to: datetime.date):
+    """Every (year, month) from the month of date_from to the month of date_to."""
+    year, month = date_from.year, date_from.month
+    while (year, month) <= (date_to.year, date_to.month):
+        yield year, month
+        month += 1
+        if month == 13:
+            year, month = year + 1, 1
+
+
+def expense_summary(data: ReportData, date_from: datetime.date, date_to: datetime.date):
+    """Total spent per category for any period, compared with the previous period."""
+    prev_from, prev_to = previous_period(date_from, date_to)
+
+    def totals_for(start, end):
+        result = {}
+        for e in data.expenses:
+            if start <= e.date <= end:
+                row = result.setdefault(
+                    e.category.casefold(),
+                    {"name": e.category, "total": 0.0, "count": 0, "last": e.date},
+                )
+                row["total"] += e.amount
+                row["count"] += 1
+                row["last"] = max(row["last"], e.date)
+        return result
+
+    current = totals_for(date_from, date_to)
+    previous = totals_for(prev_from, prev_to)
+    total = sum(row["total"] for row in current.values())
+    previous_total = sum(row["total"] for row in previous.values())
+
+    rows = []
+    for key in set(current) | set(previous):
+        now = current.get(key)
+        before = previous.get(key)
+        now_total = now["total"] if now else 0.0
+        before_total = before["total"] if before else 0.0
+        rows.append(
+            {
+                "category": (now or before)["name"],
+                "total": round(now_total, 2),
+                "entries": now["count"] if now else 0,
+                "average_per_entry": round(now_total / now["count"], 2) if now else None,
+                "share_pct": round(now_total / total * 100, 1) if total else None,
+                "last_date": now["last"] if now else None,
+                "previous_total": round(before_total, 2),
+                "change": round(now_total - before_total, 2),
+                "change_pct": percent_change(now_total, before_total),
+            }
+        )
+    rows.sort(key=lambda row: row["category"].casefold())
+    rows.sort(key=lambda row: row["total"], reverse=True)
+
+    return {
+        "date_from": date_from,
+        "date_to": date_to,
+        "previous_from": prev_from,
+        "previous_to": prev_to,
+        "total": round(total, 2),
+        "previous_total": round(previous_total, 2),
+        "change_pct": percent_change(total, previous_total),
+        "categories": rows,
+    }
+
+
+def expense_detail(
+    data: ReportData, category: str, date_from: datetime.date, date_to: datetime.date
+):
+    """One category in detail: totals, month by month, and every single entry."""
+    wanted = category.strip().casefold()
+    entries = [
+        e for e in data.expenses
+        if e.category.casefold() == wanted and date_from <= e.date <= date_to
+    ]
+    entries.sort(key=lambda e: (e.date, e.id), reverse=True)
+
+    monthly = {key: 0.0 for key in _months_between(date_from, date_to)}
+    for e in entries:
+        monthly[(e.date.year, e.date.month)] += e.amount
+
+    total = sum(e.amount for e in entries)
+    prev_from, prev_to = previous_period(date_from, date_to)
+    previous_total = sum(
+        e.amount for e in data.expenses
+        if e.category.casefold() == wanted and prev_from <= e.date <= prev_to
+    )
+
+    return {
+        "category": entries[0].category if entries else category.strip().capitalize(),
+        "date_from": date_from,
+        "date_to": date_to,
+        "total": round(total, 2),
+        "entries": len(entries),
+        "average_per_entry": round(total / len(entries), 2) if entries else None,
+        "previous_from": prev_from,
+        "previous_to": prev_to,
+        "previous_total": round(previous_total, 2),
+        "change": round(total - previous_total, 2),
+        "change_pct": percent_change(total, previous_total),
+        "months": [
+            {"year": year, "month": month, "total": round(amount, 2)}
+            for (year, month), amount in monthly.items()
+        ],
+        "items": [
+            {"id": e.id, "date": e.date, "description": e.description, "amount": round(e.amount, 2)}
+            for e in entries
+        ],
+    }
+
+
+def expense_categories(expenses: list, defaults: list):
+    """The categories to offer in a dropdown: the standard ones first,
+    then any others that have been used."""
+    used = {}
+    for e in expenses:
+        row = used.setdefault(e.category.casefold(), {"name": e.category, "entries": 0})
+        row["entries"] += 1
+
+    rows = []
+    for name in defaults:
+        rows.append(
+            {
+                "name": name,
+                "is_default": True,
+                "entries": used.pop(name.casefold(), {"entries": 0})["entries"],
+            }
+        )
+    for row in sorted(used.values(), key=lambda r: r["name"].casefold()):
+        rows.append({"name": row["name"], "is_default": False, "entries": row["entries"]})
+    return rows

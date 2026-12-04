@@ -138,3 +138,25 @@ def get_supplier_prices(
     check_range(date_from, date_to)
     data = analytics.load_report_data(db)
     return analytics.price_comparison(data, date_from, date_to)
+
+@router.get("/expense-summary")
+def get_expense_summary(
+    date_from: datetime.date,
+    date_to: datetime.date,
+    db: Session = Depends(get_db),
+):
+    check_range(date_from, date_to)
+    data = analytics.load_report_data(db)
+    return analytics.expense_summary(data, date_from, date_to)
+
+
+@router.get("/expense-detail")
+def get_expense_detail(
+    date_from: datetime.date,
+    date_to: datetime.date,
+    category: str = Query(min_length=1),
+    db: Session = Depends(get_db),
+):
+    check_range(date_from, date_to)
+    data = analytics.load_report_data(db)
+    return analytics.expense_detail(data, category, date_from, date_to)
