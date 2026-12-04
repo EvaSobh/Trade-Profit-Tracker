@@ -116,3 +116,25 @@ def get_top_customers(
     return analytics.ranking(
         data, date_from, date_to, "customer", sort_by, "item", order, limit
     )
+
+@router.get("/suppliers")
+def get_supplier_report(
+    date_from: datetime.date,
+    date_to: datetime.date,
+    level: Literal["item", "group"] = "item",
+    db: Session = Depends(get_db),
+):
+    check_range(date_from, date_to)
+    data = analytics.load_report_data(db)
+    return analytics.supplier_report(data, date_from, date_to, level)
+
+
+@router.get("/supplier-prices")
+def get_supplier_prices(
+    date_from: datetime.date,
+    date_to: datetime.date,
+    db: Session = Depends(get_db),
+):
+    check_range(date_from, date_to)
+    data = analytics.load_report_data(db)
+    return analytics.price_comparison(data, date_from, date_to)

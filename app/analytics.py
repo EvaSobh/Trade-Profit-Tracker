@@ -18,6 +18,7 @@ class ReportData:
     products: list
     customers: list
     groups: list
+    suppliers: list
 
 
 def load_report_data(db: Session) -> ReportData:
@@ -29,6 +30,7 @@ def load_report_data(db: Session) -> ReportData:
         products=db.query(models.Product).all(),
         customers=db.query(models.Customer).all(),
         groups=db.query(models.ProductGroup).all(),
+        suppliers=db.query(models.Supplier).all(),
     )
 
 
@@ -254,4 +256,177 @@ def ranking(
         "sort_by": sort_by,
         "order": order,
         "rows": rows[:limit],
+    }
+
+# ---------- Supplier reports ----------
+
+
+def supplier_report(
+    data: ReportData,
+    date_from: datetime.date,
+    date_to: datetime.date,
+    level: str = "item",
+):
+    """How much was bought from each company, and which items it was."""
+    purchases = [p for p in data.purchases if date_from <= p.date <= date_to]
+
+    supplier_names = {s.id: s.name for s in data.suppliers}
+    group_of = {p.id: p.group_id for p in data.products}
+    if level == "group":
+        line_names = {g.id: g.name for g in data.groups}
+        line_names[None] = "Ungrouped"
+    else:
+        line_names = {p.id: p.display_name for p in data.products}
+
+    totals = {supplier_id: {"spent": 0.0, "quantity": 0.0, "count": 0, "lines": {}}
+              for supplier_id in supplier_names}
+    for p in purchases:
+        amount = p.quantity * p.unit_cost
+        supplier = totals.setdefault(
+            p.supplier_id, {"spent": 0.0, "quantity": 0.0, "count": 0, "lines": {}}
+        )
+        supplier["spent"] += amount
+        supplier["quantity"] += p.quantity
+        supplier["count"] += 1
+
+        key = group_of.get(p.product_id) if level == "group" else p.product_id
+        line = supplier["lines"].setdefault(key, {"spent": 0.0, "quantity": 0.0})
+        line["spent"] += amount
+        line["quantity"] += p.quantity
+
+    total_spent = sum(s["spent"] for s in totals.values())
+
+    rows = []
+    for supplier_id, supplier in totals.items():
+        lines = []
+        for key, line in supplier["lines"].items():
+            lines.append(
+                {
+                    "id": key,
+                    "name": line_names.get(key, "unknown"),
+                    "quantity": line["quantity"],
+                    "spent": round(line["spent"], 2),
+                    "average_price": (
+                        round(line["spent"] / line["quantity"], 2) if level == "item" else None
+                    ),
+                    "share_of_supplier_pct": (
+                        round(line["spent"] / supplier["spent"] * 100, 1)
+                        if supplier["spent"] else None
+                    ),
+                }
+            )
+        lines.sort(key=lambda line: line["name"].casefold())
+        lines.sort(key=lambda line: line["spent"], reverse=True)
+
+        rows.append(
+            {
+                "id": supplier_id,
+                "name": supplier_names.get(supplier_id, "unknown"),
+                "spent": round(supplier["spent"], 2),
+                "quantity": supplier["quantity"],
+                "purchases_count": supplier["count"],
+                "share_of_total_pct": (
+                    round(supplier["spent"] / total_spent * 100, 1) if total_spent else None
+                ),
+                "lines": lines,
+            }
+        )
+
+    rows.sort(key=lambda row: row["name"].casefold())
+    rows.sort(key=lambda row: row["spent"], reverse=True)
+
+    return {
+        "date_from": date_from,
+        "date_to": date_to,
+        "level": level,
+        "total_spent": round(total_spent, 2),
+        "suppliers": rows,
+    }
+
+
+def price_comparison(data: ReportData, date_from: datetime.date, date_to: datetime.date):
+    """For every item: what each company charged, who is cheapest,
+    and how much could have been saved by always buying at the lowest average price."""
+    purchases = [p for p in data.purchases if date_from <= p.date <= date_to]
+
+    supplier_names = {s.id: s.name for s in data.suppliers}
+    item_names = {p.id: p.display_name for p in data.products}
+
+    # product -> supplier -> totals
+    table = {}
+    for p in purchases:
+        entry = table.setdefault(p.product_id, {}).setdefault(
+            p.supplier_id,
+            {"spent": 0.0, "quantity": 0.0, "last": (datetime.date.min, 0), "last_price": 0.0},
+        )
+        entry["spent"] += p.quantity * p.unit_cost
+        entry["quantity"] += p.quantity
+        if (p.date, p.id) > entry["last"]:
+            entry["last"] = (p.date, p.id)
+            entry["last_price"] = p.unit_cost
+
+    items = []
+    score = {}  # supplier -> how many items it is cheapest for / compared on
+    for product_id, by_supplier in table.items():
+        rows = []
+        for supplier_id, entry in by_supplier.items():
+            rows.append(
+                {
+                    "supplier_id": supplier_id,
+                    "supplier_name": supplier_names.get(supplier_id, "unknown"),
+                    "quantity": entry["quantity"],
+                    "spent": round(entry["spent"], 2),
+                    "average_price": round(entry["spent"] / entry["quantity"], 2),
+                    "last_price": round(entry["last_price"], 2),
+                    "last_purchase_date": entry["last"][0],
+                }
+            )
+        rows.sort(key=lambda r: (r["average_price"], r["supplier_name"].casefold()))
+
+        cheapest = rows[0]["average_price"]
+        comparable = len(rows) >= 2
+        savings = 0.0
+        for row in rows:
+            row["is_cheapest"] = comparable and row["average_price"] == cheapest
+            row["price_vs_cheapest_pct"] = (
+                round((row["average_price"] - cheapest) / cheapest * 100, 1) if cheapest else None
+            )
+            savings += (row["average_price"] - cheapest) * row["quantity"]
+
+        if comparable:
+            for row in rows:
+                stats = score.setdefault(
+                    row["supplier_id"],
+                    {"supplier_name": row["supplier_name"], "items_compared": 0, "items_cheapest": 0},
+                )
+                stats["items_compared"] += 1
+                if row["is_cheapest"]:
+                    stats["items_cheapest"] += 1
+
+        items.append(
+            {
+                "product_id": product_id,
+                "product_name": item_names.get(product_id, "unknown"),
+                "comparable": comparable,
+                "cheapest_supplier": rows[0]["supplier_name"] if comparable else None,
+                "potential_savings": round(savings, 2),
+                "suppliers": rows,
+            }
+        )
+
+    items.sort(key=lambda i: i["product_name"].casefold())
+    items.sort(key=lambda i: i["potential_savings"], reverse=True)
+
+    for stats in score.values():
+        stats["cheapest_rate_pct"] = round(stats["items_cheapest"] / stats["items_compared"] * 100, 1)
+    summary = sorted(
+        score.values(),
+        key=lambda s: (-s["cheapest_rate_pct"], -s["items_cheapest"], s["supplier_name"].casefold()),
+    )
+    return {
+        "date_from": date_from,
+        "date_to": date_to,
+        "total_potential_savings": round(sum(i["potential_savings"] for i in items), 2),
+        "supplier_scores": summary,
+        "items": items,
     }
