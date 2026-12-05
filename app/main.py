@@ -11,7 +11,8 @@ from app.routers import catalog, transactions, reporting, expenses, payments, re
 
 logger = logging.getLogger("trade_tracker")
 
-Base.metadata.create_all(bind=engine)
+if config.DB_TARGET != "real":
+    Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title=config.COMPANY_NAME)
 app.include_router(catalog.router)
@@ -38,4 +39,5 @@ def get_settings():
     return {
         "company_name": config.COMPANY_NAME,
         "currency_symbol": config.CURRENCY_SYMBOL,
+        "database": config.DB_TARGET,
     }

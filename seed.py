@@ -1,14 +1,9 @@
-"""Fill the database with realistic sample data.
-
-Usage:
-    python seed.py            # only works on an empty database
-    python seed.py --reset    # deletes ALL existing data first
-"""
 import argparse
 import datetime
 import random
+import sys
 
-from app import models
+from app import config, models
 from app.database import Base, SessionLocal, engine
 
 # Each group: (group name or None, [(item, unit, base cost, markup, quantity scale)])
@@ -172,11 +167,10 @@ def generate_reminders(customers):
          "text": "Green Shop promised to pay part of its debt"},
     ]
 
-def reset_database(db):
-    for model in (models.Reminder, models.Payment, models.Sale, models.Purchase, models.Expense,
-                models.Customer, models.Supplier, models.Product, models.ProductGroup):
-        db.query(model).delete()
-    db.commit()
+def reset_database():
+    """Delete every table and build them again, so ids start from 1 again."""
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
 
 
 def main():
@@ -188,6 +182,10 @@ def main():
                         help="delete ALL existing data before seeding")
     args = parser.parse_args()
 
+    if config.DB_TARGET == "real":
+        sys.exit("Refusing to run: DB_TARGET is 'real'. The seed script is only for demo data.")
+    print(f"Using the '{config.DB_TARGET}' database")
+
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -198,7 +196,9 @@ def main():
                 print("The database already has data. Nothing was changed.")
                 print("Run 'python seed.py --reset' to delete it and start fresh.")
                 return
-            reset_database(db)
+            db.close()
+            reset_database()
+            db = SessionLocal()
 
         rng = random.Random(42)  # fixed seed: everyone gets the same data
 
