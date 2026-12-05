@@ -565,3 +565,121 @@ def expense_categories(expenses: list, defaults: list):
     for row in sorted(used.values(), key=lambda r: r["name"].casefold()):
         rows.append({"name": row["name"], "is_default": False, "entries": row["entries"]})
     return rows
+
+# ---------- Home page helpers ----------
+
+
+def group_agenda(reminders: list, today: datetime.date):
+    """Sort open reminders into overdue / today / tomorrow / next 7 days / later."""
+    groups = {"overdue": [], "today": [], "tomorrow": [], "next_7_days": [], "later": []}
+    for reminder in reminders:
+        days = (reminder.due_date - today).days
+        if days < 0:
+            groups["overdue"].append(reminder)
+        elif days == 0:
+            groups["today"].append(reminder)
+        elif days == 1:
+            groups["tomorrow"].append(reminder)
+        elif days <= 7:
+            groups["next_7_days"].append(reminder)
+        else:
+            groups["later"].append(reminder)
+    return {**groups, "counts": {name: len(items) for name, items in groups.items()}}
+
+
+def low_stock(
+    data: ReportData,
+    as_of: datetime.date,
+    low_days: int = 7,
+    window_days: int = 30,
+):
+    """Items that will run out soon, judged by how fast they have been selling.
+    An item is 'low' when its stock covers fewer than low_days of recent sales,
+    and 'out' when it is gone. Items that haven't sold lately are not listed."""
+    window_start = as_of - datetime.timedelta(days=window_days - 1)
+
+    bought, sold, recent = {}, {}, {}
+    for p in data.purchases:
+        if p.date <= as_of:
+            bought[p.product_id] = bought.get(p.product_id, 0.0) + p.quantity
+    for s in data.sales:
+        if s.date <= as_of:
+            sold[s.product_id] = sold.get(s.product_id, 0.0) + s.quantity
+            if s.date >= window_start:
+                recent[s.product_id] = recent.get(s.product_id, 0.0) + s.quantity
+
+    rows = []
+    for product in data.products:
+        if product.archived:
+            continue
+        in_stock = bought.get(product.id, 0.0) - sold.get(product.id, 0.0)
+        recent_units = recent.get(product.id, 0.0)
+        if recent_units <= 0:
+            continue  # nothing sold lately, so nothing urgent
+
+        daily_rate = recent_units / window_days
+        days_left = max(in_stock, 0.0) / daily_rate
+        if in_stock <= 0:
+            status = "out"
+        elif days_left < low_days:
+            status = "low"
+        else:
+            continue
+
+        rows.append(
+            {
+                "product_id": product.id,
+                "name": product.display_name,
+                "unit": product.unit,
+                "in_stock": in_stock,
+                "units_sold_recently": recent_units,
+                "days_left": round(days_left, 1),
+                "status": status,
+            }
+        )
+
+    rows.sort(key=lambda row: row["name"].casefold())
+    rows.sort(key=lambda row: (row["status"] != "out", row["days_left"]))
+    return rows
+
+
+def payment_promises(reminders: list, payments: list, balances: dict, today: datetime.date):
+    """Open 'shop promised to pay' reminders, with what the shop has paid since
+    the promise was made and what it still owes."""
+    rows = []
+    for reminder in reminders:
+        if reminder.kind != "payment" or reminder.done:
+            continue
+
+        paid_since = sum(
+            p.amount
+            for p in payments
+            if p.customer_id == reminder.customer_id and reminder.created_on <= p.date <= today
+        )
+        if reminder.amount:
+            if paid_since >= reminder.amount - 0.005:
+                progress = "kept"
+            elif paid_since > 0:
+                progress = "partly"
+            else:
+                progress = "waiting"
+        else:
+            progress = "kept" if paid_since > 0 else "waiting"
+
+        rows.append(
+            {
+                "reminder_id": reminder.id,
+                "customer_id": reminder.customer_id,
+                "customer_name": reminder.customer.name if reminder.customer else None,
+                "text": reminder.text,
+                "due_date": reminder.due_date,
+                "days_until": (reminder.due_date - today).days,
+                "promised_amount": reminder.amount,
+                "paid_since": round(paid_since, 2),
+                "balance_now": round(balances.get(reminder.customer_id, 0.0), 2),
+                "progress": progress,
+            }
+        )
+
+    rows.sort(key=lambda row: (row["due_date"], row["reminder_id"]))
+    return rows

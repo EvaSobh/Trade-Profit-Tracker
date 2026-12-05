@@ -16,3 +16,6 @@ DEFAULT_EXPENSE_CATEGORIES = [
     "Electricity",
     "Other",
 ]
+
+LOW_STOCK_DAYS = 7          # warn when stock lasts fewer than this many days
+LOW_STOCK_WINDOW_DAYS = 30  # how far back to look when measuring sales speed

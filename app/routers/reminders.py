@@ -4,7 +4,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app import models, schemas
+from app import analytics, models, schemas
 from app.database import get_db
 from app.routers.transactions import get_or_404
 
@@ -59,23 +59,7 @@ def get_agenda(db: Session = Depends(get_db)):
         .order_by(models.Reminder.due_date, models.Reminder.id)
         .all()
     )
-
-    groups = {"overdue": [], "today": [], "tomorrow": [], "next_7_days": [], "later": []}
-    for reminder in open_items:
-        days = reminder.days_until
-        if days < 0:
-            groups["overdue"].append(reminder)
-        elif days == 0:
-            groups["today"].append(reminder)
-        elif days == 1:
-            groups["tomorrow"].append(reminder)
-        elif days <= 7:
-            groups["next_7_days"].append(reminder)
-        else:
-            groups["later"].append(reminder)
-
-    return {**groups, "counts": {name: len(items) for name, items in groups.items()}}
-
+    return analytics.group_agenda(open_items, datetime.date.today())
 
 @router.put("/reminders/{reminder_id}", response_model=schemas.ReminderOut)
 def update_reminder(
