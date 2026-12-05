@@ -7,7 +7,7 @@ from app import config
 from app.database import engine, Base
 from app import models
 
-from app.routers import catalog, transactions, reporting, expenses, payments
+from app.routers import catalog, transactions, reporting, expenses, payments, reminders
 
 logger = logging.getLogger("trade_tracker")
 
@@ -19,7 +19,7 @@ app.include_router(transactions.router)
 app.include_router(reporting.router)
 app.include_router(expenses.router)
 app.include_router(payments.router)
-
+app.include_router(reminders.router)
 
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception):

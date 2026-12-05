@@ -150,16 +150,38 @@ def generate_payments(rng, sales, customers):
                     break  # pays only once
     return payments
 
+def generate_reminders(customers):
+    """A few reminders around today's date, so the home page has something to show."""
+    today = datetime.date.today()
+    shop = {c.name: c.id for c in customers}
+
+    def day(offset):
+        return today + datetime.timedelta(days=offset)
+
+    return [
+        {"due_date": day(-1), "customer_id": shop["Fresh Mart"],
+         "text": "Collect the signed delivery note from Fresh Mart"},
+        {"due_date": day(0), "customer_id": shop["Corner Store"],
+         "text": "Corner Store needs 5 boxes of shampoo today"},
+        {"due_date": day(1), "customer_id": shop["Mini Market"],
+         "text": "Mini Market is asking for 20 packs of large plastic bags"},
+        {"due_date": day(3),
+         "text": "Call Lviv Cosmetics about the late delivery"},
+        {"due_date": day(5), "kind": "payment", "amount": 500.0,
+         "customer_id": shop["Green Shop"],
+         "text": "Green Shop promised to pay part of its debt"},
+    ]
+
 def reset_database(db):
-    for model in (models.Payment, models.Sale, models.Purchase, models.Expense, models.Customer,
-                  models.Supplier, models.Product, models.ProductGroup):
+    for model in (models.Reminder, models.Payment, models.Sale, models.Purchase, models.Expense,
+                models.Customer, models.Supplier, models.Product, models.ProductGroup):
         db.query(model).delete()
     db.commit()
 
 
 def main():
-    tables = (models.Payment, models.ProductGroup, models.Product, models.Supplier,
-          models.Customer, models.Purchase, models.Sale, models.Expense)
+    tables = (models.Reminder, models.Payment, models.ProductGroup, models.Product,
+            models.Supplier, models.Customer, models.Purchase, models.Sale, models.Expense)
     
     parser = argparse.ArgumentParser(description="Fill the database with sample data.")
     parser.add_argument("--reset", action="store_true",
@@ -198,16 +220,19 @@ def main():
         purchases, sales = generate_trades(rng, specs, suppliers, customers)
         expenses = generate_expenses(rng)
         payments = generate_payments(rng, sales, customers)
+        reminders = generate_reminders(customers)
 
         db.add_all([models.Purchase(**p) for p in purchases])
         db.add_all([models.Sale(**s) for s in sales])
         db.add_all([models.Expense(**e) for e in expenses])
         db.add_all([models.Payment(**p) for p in payments])
+        db.add_all([models.Reminder(**r) for r in reminders])
         db.commit()
 
         print(f"Done: {len(groups)} groups, {len(specs)} items, {len(suppliers)} suppliers, "
               f"{len(customers)} customers, {len(purchases)} purchases, "
-              f"{len(sales)} sales, {len(expenses)} expenses, {len(payments)} payments.")
+              f"{len(sales)} sales, {len(expenses)} expenses, {len(payments)} payments, "
+              f"{len(reminders)} reminders.")
     finally:
         db.close()
 

@@ -1,5 +1,5 @@
 # Tables
-
+import datetime
 from sqlalchemy import Column, Integer, String, Float, Date, Boolean, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 
@@ -96,3 +96,35 @@ class Payment(Base):
 
     customer_id = Column(Integer, ForeignKey("customers.id"), nullable=False)
     customer = relationship("Customer")
+
+class Reminder(Base):
+    __tablename__ = "reminders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    due_date = Column(Date, nullable=False, index=True)
+    text = Column(String, nullable=False)
+    kind = Column(String, nullable=False, default="note")  # "note" or "payment"
+    amount = Column(Float, nullable=True)  # expected payment, for kind="payment"
+    done = Column(Boolean, nullable=False, default=False)
+    done_on = Column(Date, nullable=True)
+    created_on = Column(Date, nullable=False, default=datetime.date.today)
+
+    customer_id = Column(Integer, ForeignKey("customers.id"), nullable=True)
+    customer = relationship("Customer")
+
+    @property
+    def days_until(self):
+        return (self.due_date - datetime.date.today()).days
+
+    @property
+    def status(self):
+        if self.done:
+            return "done"
+        days = self.days_until
+        if days < 0:
+            return "overdue"
+        if days == 0:
+            return "today"
+        if days == 1:
+            return "tomorrow"
+        return "upcoming"

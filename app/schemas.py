@@ -1,12 +1,17 @@
 # Input/output validation
-
 import datetime
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-
 
 class ProductGroupCreate(BaseModel):
     name: Name
@@ -181,3 +186,47 @@ class DebtsOut(BaseModel):
     as_of: datetime.date
     total_owed: float
     customers: list[DebtOut]
+
+ReminderText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+]
+
+
+class ReminderCreate(BaseModel):
+    due_date: datetime.date
+    text: ReminderText
+    kind: Literal["note", "payment"] = "note"
+    customer_id: Optional[int] = None
+    amount: Optional[float] = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def check_kind(self):
+        if self.kind == "payment" and self.customer_id is None:
+            raise ValueError("A payment reminder needs a shop (customer_id)")
+        if self.kind == "note" and self.amount is not None:
+            raise ValueError("Only payment reminders can have an amount")
+        return self
+
+
+class ReminderOut(BaseModel):
+    id: int
+    due_date: datetime.date
+    text: str
+    kind: str
+    amount: Optional[float] = None
+    done: bool
+    done_on: Optional[datetime.date] = None
+    created_on: datetime.date
+    status: str
+    days_until: int
+    customer: Optional[CustomerOut] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AgendaOut(BaseModel):
+    overdue: list[ReminderOut]
+    today: list[ReminderOut]
+    tomorrow: list[ReminderOut]
+    next_7_days: list[ReminderOut]
+    later: list[ReminderOut]
+    counts: dict[str, int]
