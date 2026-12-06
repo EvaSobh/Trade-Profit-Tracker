@@ -46,6 +46,8 @@ class Customer(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, unique=True, nullable=False)
+    opening_balance = Column(Float, nullable=False, default=0.0)
+    opening_date = Column(Date, nullable=True)
 
 
 class Purchase(Base):
@@ -55,9 +57,10 @@ class Purchase(Base):
     date = Column(Date, nullable=False)
     quantity = Column(Float, nullable=False)
     unit_cost = Column(Float, nullable=False)
+    is_opening = Column(Boolean, nullable=False, default=False)
 
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
-    supplier_id = Column(Integer, ForeignKey("suppliers.id"), nullable=False)
+    supplier_id = Column(Integer, ForeignKey("suppliers.id"), nullable=True)
 
     product = relationship("Product")
     supplier = relationship("Supplier")

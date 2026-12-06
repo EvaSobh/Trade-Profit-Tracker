@@ -83,3 +83,17 @@ def get_statement(
     if date_from and date_to and date_from > date_to:
         raise HTTPException(status_code=400, detail="date_from must not be after date_to")
     return accounts.customer_statement(db, customer, date_from, date_to)
+
+@router.put(
+    "/customers/{customer_id}/opening-balance",
+    response_model=schemas.CustomerDetailOut,
+)
+def set_opening_balance(
+    customer_id: int, data: schemas.OpeningBalanceIn, db: Session = Depends(get_db)
+):
+    customer = get_or_404(db, models.Customer, customer_id)
+    customer.opening_balance = round(data.amount, 2)
+    customer.opening_date = data.date if data.amount != 0 else None
+    db.commit()
+    db.refresh(customer)
+    return customer

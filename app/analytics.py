@@ -60,6 +60,9 @@ def owed_as_of(data: ReportData, as_of: datetime.date) -> float:
     for payment in data.payments:
         if payment.date <= as_of:
             balance[payment.customer_id] = balance.get(payment.customer_id, 0.0) - payment.amount
+    for customer in data.customers:
+        if customer.opening_balance and customer.opening_date and customer.opening_date <= as_of:
+            balance[customer.id] = balance.get(customer.id, 0.0) + customer.opening_balance
     return round(sum(value for value in balance.values() if value > 0.005), 2)
 
 
@@ -70,7 +73,9 @@ def summarize_period(data: ReportData, date_from: datetime.date, date_to: dateti
     cogs = sum(s.cost for s in sales)
 
     purchases_total = sum(
-        p.quantity * p.unit_cost for p in data.purchases if date_from <= p.date <= date_to
+        p.quantity * p.unit_cost
+        for p in data.purchases
+        if date_from <= p.date <= date_to and not p.is_opening
     )
     expenses_total = sum(e.amount for e in data.expenses if date_from <= e.date <= date_to)
     money_received = sum(p.amount for p in data.payments if date_from <= p.date <= date_to)
@@ -268,7 +273,9 @@ def supplier_report(
     level: str = "item",
 ):
     """How much was bought from each company, and which items it was."""
-    purchases = [p for p in data.purchases if date_from <= p.date <= date_to]
+    purchases = [
+        p for p in data.purchases if date_from <= p.date <= date_to and not p.is_opening
+    ]
 
     supplier_names = {s.id: s.name for s in data.suppliers}
     group_of = {p.id: p.group_id for p in data.products}
@@ -347,7 +354,9 @@ def supplier_report(
 def price_comparison(data: ReportData, date_from: datetime.date, date_to: datetime.date):
     """For every item: what each company charged, who is cheapest,
     and how much could have been saved by always buying at the lowest average price."""
-    purchases = [p for p in data.purchases if date_from <= p.date <= date_to]
+    purchases = [
+        p for p in data.purchases if date_from <= p.date <= date_to and not p.is_opening
+    ]
 
     supplier_names = {s.id: s.name for s in data.suppliers}
     item_names = {p.id: p.display_name for p in data.products}

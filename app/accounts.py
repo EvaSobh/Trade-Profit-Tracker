@@ -10,7 +10,7 @@ AGE_BUCKETS = ("0-30", "31-60", "61-90", "90+")
 
 
 def customer_balances(db: Session):
-    """One row per customer: total sales, total paid, and what they owe.
+    """One row per customer: opening balance, total sales, total paid, and what they owe.
     A positive balance means the shop owes money. Biggest debts first."""
     sales_totals = {
         customer_id: total
@@ -32,15 +32,17 @@ def customer_balances(db: Session):
 
     rows = []
     for customer in db.query(models.Customer).all():
+        opening = customer.opening_balance or 0.0
         total_sales = sales_totals.get(customer.id) or 0.0
         total_paid = paid_totals.get(customer.id) or 0.0
         rows.append(
             {
                 "customer_id": customer.id,
                 "customer_name": customer.name,
+                "opening_balance": round(opening, 2),
                 "total_sales": round(total_sales, 2),
                 "total_paid": round(total_paid, 2),
-                "balance": round(total_sales - total_paid, 2),
+                "balance": round(opening + total_sales - total_paid, 2),
             }
         )
 
@@ -56,9 +58,14 @@ def customer_statement(db: Session, customer, date_from=None, date_to=None):
         db.query(models.Payment).filter(models.Payment.customer_id == customer.id).all()
     )
 
-    # (date, order, id, description, debit, credit). On the same day,
-    # sales (0) are listed before payments (1).
+    # (date, order, id, description, debit, credit). On the same day the opening
+    # balance (-1) comes first, then sales (0), then payments (1).
     entries = []
+    if customer.opening_balance and customer.opening_date:
+        amount = round(customer.opening_balance, 2)
+        entries.append(
+            (customer.opening_date, -1, 0, "Opening balance", max(amount, 0.0), max(-amount, 0.0))
+        )
     for sale in sales:
         entries.append(
             (
@@ -76,10 +83,13 @@ def customer_statement(db: Session, customer, date_from=None, date_to=None):
         )
     entries.sort(key=lambda e: (e[0], e[1], e[2]))
 
+    line_types = {-1: "opening", 0: "sale", 1: "payment"}
+
     balance = 0.0
-    opening_balance = 0.0
-    total_debit = 0.0
-    total_credit = 0.0
+    brought_forward = 0.0
+    opening_entry = 0.0
+    total_sales = 0.0
+    total_paid = 0.0
     lines = []
 
     for entry_date, kind, _, description, debit, credit in entries:
@@ -87,14 +97,17 @@ def customer_statement(db: Session, customer, date_from=None, date_to=None):
             break
         balance = round(balance + debit - credit, 2)
         if date_from is not None and entry_date < date_from:
-            opening_balance = balance  # before the range: only moves the opening balance
+            brought_forward = balance  # before the range: only moves the starting balance
             continue
-        total_debit += debit
-        total_credit += credit
+        if kind == -1:
+            opening_entry = round(debit - credit, 2)
+        else:
+            total_sales += debit
+            total_paid += credit
         lines.append(
             {
                 "date": entry_date,
-                "type": "sale" if kind == 0 else "payment",
+                "type": line_types[kind],
                 "description": description,
                 "debit": debit,
                 "credit": credit,
@@ -107,9 +120,10 @@ def customer_statement(db: Session, customer, date_from=None, date_to=None):
         "customer_name": customer.name,
         "date_from": date_from,
         "date_to": date_to,
-        "opening_balance": opening_balance,
-        "total_sales": round(total_debit, 2),
-        "total_paid": round(total_credit, 2),
+        "brought_forward": brought_forward,
+        "opening_entry": opening_entry,
+        "total_sales": round(total_sales, 2),
+        "total_paid": round(total_paid, 2),
         "closing_balance": balance,
         "lines": lines,
     }
@@ -127,41 +141,50 @@ def age_bucket(days: int) -> str:
 
 def outstanding_debts(db: Session, as_of: datetime.date, sort_by: str = "amount"):
     """Who owes money on the given date, and how old the debt is.
-    Payments are applied to the oldest sales first."""
-    sales_by_customer = defaultdict(list)
-    sales = (
-        db.query(models.Sale)
-        .filter(models.Sale.date <= as_of)
-        .order_by(models.Sale.date, models.Sale.id)
-        .all()
-    )
+    Payments are applied to the oldest charges first. A shop's opening balance
+    counts as a charge dated on its opening date; an opening credit counts as money
+    already paid."""
+    charges = defaultdict(list)  # customer -> [(date, order, id, amount)]
+    sales = db.query(models.Sale).filter(models.Sale.date <= as_of).all()
     for sale in sales:
-        sales_by_customer[sale.customer_id].append(sale)
+        charges[sale.customer_id].append(
+            (sale.date, 1, sale.id, sale.quantity * sale.unit_price)
+        )
 
     paid = defaultdict(float)
     for payment in db.query(models.Payment).filter(models.Payment.date <= as_of).all():
         paid[payment.customer_id] += payment.amount
 
-    names = {c.id: c.name for c in db.query(models.Customer).all()}
+    customers = db.query(models.Customer).all()
+    names = {c.id: c.name for c in customers}
+    for customer in customers:
+        if (
+            customer.opening_balance
+            and customer.opening_date
+            and customer.opening_date <= as_of
+        ):
+            if customer.opening_balance > 0:
+                charges[customer.id].append((customer.opening_date, 0, 0, customer.opening_balance))
+            else:
+                paid[customer.id] += -customer.opening_balance
 
     rows = []
-    for customer_id, customer_sales in sales_by_customer.items():
+    for customer_id, customer_charges in charges.items():
         money_left = paid[customer_id]
         buckets = {name: 0.0 for name in AGE_BUCKETS}
         oldest_unpaid = None
         owed = 0.0
 
-        for sale in customer_sales:
-            sale_total = sale.quantity * sale.unit_price
-            covered = min(sale_total, money_left)
+        for charge_date, _, _, charge_total in sorted(customer_charges):
+            covered = min(charge_total, money_left)
             money_left -= covered
-            unpaid = sale_total - covered
+            unpaid = charge_total - covered
             if unpaid > 0.005:
-                days = (as_of - sale.date).days
+                days = (as_of - charge_date).days
                 buckets[age_bucket(days)] += unpaid
                 owed += unpaid
                 if oldest_unpaid is None:
-                    oldest_unpaid = sale.date
+                    oldest_unpaid = charge_date
 
         if owed > 0.005:
             rows.append(

@@ -116,7 +116,11 @@ def summarize_month(db: Session, year: int, month: int, sale_results):
 
     purchases = (
         db.query(models.Purchase)
-        .filter(models.Purchase.date >= start, models.Purchase.date < end)
+        .filter(
+            models.Purchase.date >= start,
+            models.Purchase.date < end,
+            models.Purchase.is_opening.is_(False),
+        )
         .all()
     )
     purchases_total = sum(p.quantity * p.unit_cost for p in purchases)

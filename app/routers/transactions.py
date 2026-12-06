@@ -77,7 +77,8 @@ def save_or_rollback(db: Session, product_ids):
 @router.post("/purchases", response_model=schemas.PurchaseOut, status_code=201)
 def create_purchase(data: schemas.PurchaseCreate, db: Session = Depends(get_db)):
     get_active_product(db, data.product_id)
-    get_or_404(db, models.Supplier, data.supplier_id)
+    if data.supplier_id is not None:
+        get_or_404(db, models.Supplier, data.supplier_id)
 
     purchase = models.Purchase(**data.model_dump())
     db.add(purchase)
@@ -90,6 +91,7 @@ def create_purchase(data: schemas.PurchaseCreate, db: Session = Depends(get_db))
 def list_purchases(
     supplier_id: Optional[int] = None,
     product_id: Optional[int] = None,
+    is_opening: Optional[bool] = None,
     date_from: Optional[datetime.date] = None,
     date_to: Optional[datetime.date] = None,
     db: Session = Depends(get_db),
@@ -99,6 +101,8 @@ def list_purchases(
         query = query.filter(models.Purchase.supplier_id == supplier_id)
     if product_id is not None:
         query = query.filter(models.Purchase.product_id == product_id)
+    if is_opening is not None:
+        query = query.filter(models.Purchase.is_opening.is_(is_opening))
     if date_from is not None:
         query = query.filter(models.Purchase.date >= date_from)
     if date_to is not None:
@@ -213,7 +217,8 @@ def update_purchase(
 ):
     purchase = get_or_404(db, models.Purchase, purchase_id)
     get_or_404(db, models.Product, data.product_id)
-    get_or_404(db, models.Supplier, data.supplier_id)
+    if data.supplier_id is not None:
+        get_or_404(db, models.Supplier, data.supplier_id)
 
     old_product_id = purchase.product_id
     for field, value in data.model_dump().items():

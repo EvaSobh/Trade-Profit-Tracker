@@ -56,9 +56,18 @@ class CustomerOut(CustomerCreate):
 class PurchaseCreate(BaseModel):
     date: datetime.date
     product_id: int
-    supplier_id: int
+    supplier_id: Optional[int] = None
     quantity: float = Field(gt=0)
     unit_cost: float = Field(gt=0)
+    is_opening: bool = False
+
+    @model_validator(mode="after")
+    def check_supplier(self):
+        if self.is_opening and self.supplier_id is not None:
+            raise ValueError("Opening stock has no supplier")
+        if not self.is_opening and self.supplier_id is None:
+            raise ValueError("A purchase needs a supplier (supplier_id)")
+        return self
 
 
 class PurchaseOut(BaseModel):
@@ -66,8 +75,9 @@ class PurchaseOut(BaseModel):
     date: datetime.date
     quantity: float
     unit_cost: float
+    is_opening: bool = False
     product: ProductOut
-    supplier: SupplierOut
+    supplier: Optional[SupplierOut] = None
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -148,6 +158,7 @@ class PaymentOut(BaseModel):
 class CustomerBalanceOut(BaseModel):
     customer_id: int
     customer_name: str
+    opening_balance: float
     total_sales: float
     total_paid: float
     balance: float
@@ -166,7 +177,8 @@ class StatementOut(BaseModel):
     customer_name: str
     date_from: Optional[datetime.date] = None
     date_to: Optional[datetime.date] = None
-    opening_balance: float
+    brought_forward: float
+    opening_entry: float = 0.0
     total_sales: float
     total_paid: float
     closing_balance: float
@@ -230,3 +242,18 @@ class AgendaOut(BaseModel):
     next_7_days: list[ReminderOut]
     later: list[ReminderOut]
     counts: dict[str, int]
+
+class OpeningBalanceIn(BaseModel):
+    amount: float  # what the shop owed before the app started; negative = credit; 0 clears it
+    date: Optional[datetime.date] = None
+
+@model_validator(mode="after")
+def check_date(self):
+        if self.amount != 0 and self.date is None:
+            raise ValueError("A date is needed when the amount is not 0")
+        return self
+
+
+class CustomerDetailOut(CustomerOut):
+    opening_balance: float = 0.0
+    opening_date: Optional[datetime.date] = None
