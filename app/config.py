@@ -42,6 +42,14 @@ def _database_url() -> str:
 
 DATABASE_URL = _database_url()
 
+BACKUP_DIR = BASE_DIR / "backups"
+
+_real_url = os.getenv("NEON_REAL_URL")
+# True whenever the app points at the real database, however that came about
+IS_REAL_DATABASE = DB_TARGET == "real" or bool(
+    _real_url and DATABASE_URL == _postgres_url(_real_url)
+)
+
 LOW_STOCK_DAYS = 7          # warn when stock lasts fewer than this many days
 LOW_STOCK_WINDOW_DAYS = 30  # how far back to look when measuring sales speed
 

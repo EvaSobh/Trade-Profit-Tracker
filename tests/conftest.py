@@ -14,38 +14,36 @@ from app.main import app
 from app.database import Base, get_db
 
 
-@pytest.fixture
-def client():
+@pytest.fixture()
+def engine():
+    """A brand-new, empty, in-memory database."""
     test_engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-
-    TestingSessionLocal = sessionmaker(
-        autocommit=False,
-        autoflush=False,
-        bind=test_engine,
-    )
-
     Base.metadata.create_all(bind=test_engine)
+    yield test_engine
+    test_engine.dispose()
+
+
+@pytest.fixture()
+def client(engine):
+    """A test client that uses that database."""
+    TestingSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
     def override_get_db():
-        db = TestingSessionLocal()
+        db = TestingSession()
         try:
             yield db
         finally:
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-
     with TestClient(app) as test_client:
         yield test_client
 
     app.dependency_overrides.clear()
-    Base.metadata.drop_all(bind=test_engine)
-    test_engine.dispose()
-
 
 @pytest.fixture
 def basics(client):
@@ -85,7 +83,7 @@ def buy(client, basics):
 
 @pytest.fixture
 def sell(client, basics):
-    def _sell(date, quantity, unit_price):
+    def _sell(date, quantity, unit_price, amount_paid=0):
         response = client.post(
             "/sales",
             json={
@@ -94,6 +92,7 @@ def sell(client, basics):
                 "customer_id": basics["customer_id"],
                 "quantity": quantity,
                 "unit_price": unit_price,
+                "amount_paid": amount_paid,
             },
         )
         assert response.status_code == 201, response.text

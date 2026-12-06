@@ -182,7 +182,7 @@ def main():
                         help="delete ALL existing data before seeding")
     args = parser.parse_args()
 
-    if config.DB_TARGET == "real":
+    if config.IS_REAL_DATABASE:
         sys.exit("Refusing to run: DB_TARGET is 'real'. The seed script is only for demo data.")
     print(f"Using the '{config.DB_TARGET}' database")
 
