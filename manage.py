@@ -21,6 +21,8 @@ from sqlalchemy import func, inspect, select
 from app import backup, config
 from app.database import Base, engine
 
+from app import backup, config, importer
+from app.database import Base, SessionLocal, engine
 
 def label() -> str:
     return "REAL" if config.IS_REAL_DATABASE else config.DB_TARGET
@@ -82,6 +84,37 @@ def command_add_missing_tables(args):
     Base.metadata.create_all(bind=engine)  # only creates tables that are missing
     print("Added: " + ", ".join(missing))
 
+def command_import_catalog(args):
+    show_banner()
+    opening_date = None
+    if args.opening_date:
+        try:
+            opening_date = datetime.date.fromisoformat(args.opening_date)
+        except ValueError:
+            sys.exit("--opening-date must look like 2026-12-07")
+
+    with SessionLocal() as db:
+        plan = importer.build_plan(db, Path(args.folder), opening_date)
+
+        print()
+        for line in importer.summary_lines(plan):
+            print("  " + line)
+        for warning in plan.warnings:
+            print("  WARNING:", warning)
+        for error in plan.errors:
+            print("  PROBLEM:", error)
+        print()
+
+        if plan.errors:
+            sys.exit("Fix the problems above and run it again. Nothing was imported.")
+        if not args.apply:
+            print("This was only a preview. Nothing was imported. Add --apply to import.")
+            return
+        if config.IS_REAL_DATABASE and not args.yes:
+            sys.exit("This would import into the REAL database. Run it again with --yes to confirm.")
+
+        counts = importer.apply_plan(db, plan, opening_date)
+    print("Imported: " + ", ".join(f"{count} {name.replace('_', ' ')}" for name, count in counts.items()))
 
 def command_backup(args):
     show_banner()
@@ -131,6 +164,16 @@ def main():
     )
     add.add_argument("--yes", action="store_true", help="confirm (needed for the real database)")
     add.set_defaults(run=command_add_missing_tables)
+
+    imp = commands.add_parser(
+        "import-catalog",
+        help="import items, suppliers and shops (with opening stock and debts) from CSV files",
+    )
+    imp.add_argument("--folder", required=True, help="folder with products.csv, suppliers.csv, customers.csv")
+    imp.add_argument("--opening-date", help="the day the opening stock and debts were counted, like 2026-12-07")
+    imp.add_argument("--apply", action="store_true", help="really import (without it you only get a preview)")
+    imp.add_argument("--yes", action="store_true", help="confirm (needed for the real database)")
+    imp.set_defaults(run=command_import_catalog)
 
     save = commands.add_parser("backup", help="save all the data to a file")
     save.add_argument("--excel", action="store_true", help="also write a readable Excel copy")
