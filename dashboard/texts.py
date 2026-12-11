@@ -1,0 +1,157 @@
+"""Every word the father sees lives here, so wording can be changed in one place."""
+
+APP_TITLE = "مؤسسة القناعة"
+DEMO_BANNER = "⚠️ هذه بيانات تجريبية وليست بيانات المؤسسة الحقيقية"
+
+HOME = "الرئيسية"
+SALE = "تسجيل بيع"
+PURCHASE = "تسجيل شراء"
+EXPENSE = "تسجيل مصروف"
+DEBTS = "ديون المحلات"
+STOCK = "المخزون"
+REPORTS = "التقارير"
+
+ATTENTION = "يحتاج انتباهك"
+ALL_GOOD = "✅ لا يوجد شيء عاجل اليوم"
+THIS_MONTH = "هذا الشهر"
+SALES = "المبيعات"
+NET_PROFIT = "صافي ربح هذا الشهر"
+SALES_LABEL = "المبيعات"
+OWED = "إجمالي ديون المحلات"
+COMING_SOON = "هذه الصفحة قيد التجهيز"
+BACK_HOME = "العودة للرئيسية"
+
+ERR_SERVER = "تعذر الاتصال بالنظام. حاول مرة أخرى بعد قليل."
+
+# --- Record a sale ---
+SHOP = "المحل"
+ITEM = "الصنف"
+QTY = "الكمية"
+PRICE = "سعر الوحدة ($)"
+DATE = "التاريخ"
+TOTAL = "المجموع"
+SAVE_SALE = "حفظ البيع"
+SALE_SAVED = "تم حفظ البيع ✅"
+IN_STOCK = "في المخزون"
+LAST_PRICE = "آخر سعر لهذا المحل"
+ERR_OVER_STOCK = "الكمية أكبر من المخزون المتوفر"
+NEED_QTY_PRICE = "اكتب الكمية والسعر لتفعيل زر الحفظ"
+NO_SHOPS = "لا توجد محلات بعد. أضف محلًا أولًا."
+NO_ITEMS = "لا توجد أصناف بعد. أضف صنفًا أولًا."
+
+# --- Safety check on sales ---
+COST_NOW = "تكلفة الوحدة حاليًا"
+BELOW_COST = "⚠️ السعر أقل من التكلفة، ستخسر في هذا البيع:"
+CONFIRM_LOSS = "أعرف ذلك وأريد البيع بهذا السعر"
+NEED_CONFIRM = "أكّد البيع بأقل من التكلفة لتفعيل زر الحفظ"
+
+# --- Record a purchase ---
+SUPPLIER = "المورّد"
+UNIT_COST = "سعر شراء الوحدة ($)"
+OPENING = "هذا مخزون موجود عندي من قبل (بداية)"
+OPENING_HINT = "المخزون الابتدائي لا يُحسب كمصروف ولا يحتاج مورّدًا."
+SAVE_PURCHASE = "حفظ الشراء"
+PURCHASE_SAVED = "تم حفظ الشراء ✅"
+LAST_COST = "آخر سعر شراء من هذا المورّد"
+NO_SUPPLIERS = "لا يوجد موردون بعد. أضف موردًا أولًا أو اختر «مخزون من قبل»."
+
+# --- Record an expense ---
+CATEGORY = "نوع المصروف"
+AMOUNT = "المبلغ ($)"
+NOTE = "ملاحظة (اختياري)"
+NEW_CATEGORY = "➕ نوع جديد"
+NEW_CATEGORY_NAME = "اكتب اسم النوع الجديد"
+SAVE_EXPENSE = "حفظ المصروف"
+EXPENSE_SAVED = "تم حفظ المصروف ✅"
+NEED_AMOUNT = "اكتب المبلغ لتفعيل زر الحفظ"
+NEED_CATEGORY = "اكتب اسم النوع الجديد"
+
+# Names shown to the father; the English name is still what gets saved.
+CATEGORY_AR = {
+    "Gas": "وقود",
+    "Vehicle maintenance": "صيانة السيارة",
+    "Rent": "إيجار",
+    "Salaries": "رواتب",
+    "Electricity": "كهرباء",
+}
+
+# --- Debts and payments ---
+TAB_DEBTS = "الديون"
+TAB_PAY = "تسجيل دفعة"
+NO_DEBTS = "✅ لا توجد ديون على أي محل"
+SINCE = "منذ"
+STATEMENT = "كشف حساب محل"
+BALANCE = "الرصيد"
+NO_LINES = "لا توجد حركات لهذا المحل بعد"
+OWES_NOW = "عليه الآن"
+OWES_NOTHING = "لا دين عليه حاليًا"
+PAY_AMOUNT = "المبلغ المدفوع ($)"
+OVERPAY = "المبلغ أكبر من الدين، الزيادة تبقى رصيدًا للمحل"
+SAVE_PAYMENT = "حفظ الدفعة"
+PAYMENT_SAVED = "تم حفظ الدفعة ✅"
+PAY_FULL = "دفع كامل الدين"
+
+
+# --- Reminders ---
+REMINDERS = "التذكيرات"
+REM_LIST = "القائمة"
+REM_NEW = "تذكير جديد"
+REM_EMPTY = "✅ لا توجد تذكيرات مفتوحة"
+REM_DONE_BTN = "تم ✔"
+REM_DONE_MSG = "تم إنجاز التذكير ✅"
+REM_TEXT = "ماذا تريد أن تتذكر؟"
+REM_DATE = "متى؟"
+REM_PROMISE = "هذا وعد بالدفع من محل"
+REM_AMOUNT = "المبلغ الموعود ($) (اختياري)"
+REM_SAVE = "حفظ التذكير"
+REM_SAVED = "تم حفظ التذكير ✅"
+REM_NEED_TEXT = "اكتب نص التذكير لتفعيل زر الحفظ"
+REM_ALL = "📅 كل التذكيرات"
+G_OVERDUE = "متأخرة"
+G_TODAY = "اليوم"
+G_TOMORROW = "غدًا"
+G_WEEK = "خلال 7 أيام"
+G_LATER = "لاحقًا"
+P_KEPT = "✅ دفع المطلوب"
+P_PARTLY = "دفع جزءًا"
+P_WAITING = "لم يدفع بعد"
+P_OF = "من"
+LATE_BY = "متأخر"
+IN_DAYS = "بعد"
+TOMORROW = "غدًا"
+
+PROMISED = "وعد بدفع"
+PROMISED_ON = "يوم"
+PROMISED_ANY = "وعد بالدفع"
+
+
+# --- Stock and items ---
+ST_VIEW = "المخزون"
+ST_NEW_ITEM = "صنف جديد"
+ST_NEW_GROUP = "مجموعة جديدة"
+ST_HIDE_ITEM = "إخفاء صنف"
+ST_SEARCH = "ابحث عن صنف"
+ST_NONE = "لا توجد أصناف في المخزون بعد"
+ST_NO_MATCH = "لا يوجد صنف بهذا الاسم"
+ST_OUT = "نفد"
+ST_LOW_FOR = "يكفي تقريبًا"
+ST_OUT_COUNT = "📦 أصناف نفدت:"
+ST_LOW_COUNT = "📉 أصناف أوشكت على النفاد:"
+ST_ALL_OK = "✅ لا توجد أصناف على وشك النفاد"
+ITEM_NAME = "اسم الصنف"
+UNIT = "الوحدة (علبة، كيس...)"
+NEW_UNIT = "➕ وحدة جديدة"
+NEW_UNIT_NAME = "اكتب اسم الوحدة"
+GROUP = "المجموعة"
+NO_GROUP = "بدون مجموعة"
+SAVE_ITEM = "حفظ الصنف"
+ITEM_SAVED = "تم حفظ الصنف ✅"
+GROUP_NAME = "اسم المجموعة"
+SAVE_GROUP = "حفظ المجموعة"
+GROUP_SAVED = "تم حفظ المجموعة ✅"
+NEED_NAME = "اكتب الاسم لتفعيل زر الحفظ"
+HIDE_BTN = "إخفاء الصنف"
+HIDDEN_MSG = "تم إخفاء الصنف ✅"
+HIDE_HINT = "الصنف المخفي لا يظهر في البيع والشراء. تبقى سجلاته القديمة كما هي."
+HIDE_STILL = "ما زال في المخزون منه:"
+NO_ITEMS_TO_HIDE = "لا توجد أصناف لإخفائها"

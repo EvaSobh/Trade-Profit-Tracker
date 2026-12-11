@@ -48,6 +48,12 @@ def get_home(as_of: Optional[datetime.date] = None, db: Session = Depends(get_db
     this_month = analytics.summarize_period(data, month_start, today)
     last_month = analytics.summarize_period(data, last_month_end.replace(day=1), last_month_end)
 
+    same_days_end = min(
+    last_month_end.replace(day=1) + datetime.timedelta(days=today.day - 1), last_month_end
+    )
+    last_month_to_date = analytics.summarize_period(
+        data, last_month_end.replace(day=1), same_days_end
+    )
     return {
         "as_of": today,
         "needs_attention": {
@@ -87,4 +93,5 @@ def get_home(as_of: Optional[datetime.date] = None, db: Session = Depends(get_db
         "low_stock": stock,
         "this_month": asdict(this_month),
         "last_month": asdict(last_month),
+        "last_month_to_date": asdict(last_month_to_date),
     }
