@@ -63,3 +63,22 @@ def age_level(days) -> str:
 def money_ltr(value) -> str:
     """money() wrapped so it keeps its '$' on the left inside Arabic (right-to-left) text."""
     return "⁦" + money(value) + "⁩"
+
+
+def pct_change(now, before):
+    """Percent change from `before` to `now`, or None when there is nothing to compare with."""
+    before = float(before or 0)
+    if abs(before) < 0.005:
+        return None
+    return (float(now or 0) - before) / abs(before) * 100
+
+
+def change_badge(pct, good_up=True):
+    """(text, style) for a change: style is 'good', 'bad' or 'flat'.
+    good_up=False for things where going up is bad (costs); None for neutral figures."""
+    if pct is None:
+        return "", "flat"
+    text = f"{pct:+.1f}%"
+    if good_up is None or abs(pct) < 0.05:
+        return text, "flat"
+    return text, "good" if (pct > 0) == good_up else "bad"

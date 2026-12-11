@@ -106,6 +106,13 @@ h1, h2, h3 { text-align: right; font-weight: 800 !important; }
 .line .amt.low { color:#B45309; font-weight:800; }
 .line small.out { color:#B91C1C; }
 .line small.low { color:#B45309; }
+.kvbox { background:#fff; border-radius:14px; padding:.3rem 1rem; box-shadow:0 1px 6px rgba(0,0,0,.06); margin-bottom:1rem; }
+.kv { display:flex; justify-content:space-between; align-items:center; padding:.65rem 0; border-bottom:1px solid #E5E7EB; color:#1F2937; }
+.kv:last-child { border-bottom:none; }
+.kv .val { direction:ltr; unicode-bidi:isolate; font-weight:800; text-align:left; }
+.kv .val small { display:block; font-weight:700; }
+.chg.good { color:#047857; } .chg.bad { color:#B91C1C; } .chg.flat { color:#6B7280; }
+.hero .chg { color:#fff !important; opacity:.95; direction:ltr; unicode-bidi:isolate; }
 .footer { color:#9CA3AF; font-size:.8rem; margin-top:2rem; text-align:center; }
 </style>
 """
