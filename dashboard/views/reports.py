@@ -5,12 +5,12 @@ import html
 import pandas as pd
 import streamlit as st
 
-from dashboard import api, periods, texts
+from dashboard import api, periods, report_costs, texts
 from dashboard import texts_reports as tr
 from dashboard.format import change_badge, money, pct_change
 from dashboard.format import qty as fmt_qty
 
-VIEWS = [tr.RP_PROFIT, tr.RP_BEST, tr.RP_YEAR]
+VIEWS = [tr.RP_PROFIT, tr.RP_BEST, tr.RP_YEAR, tr.RP_SUPPLIERS, tr.RP_PRICES, tr.RP_EXPENSES]
 
 
 # ---------- small HTML pieces ----------
@@ -167,7 +167,10 @@ def render():
     else:
         period = _pick_period()
         if period:
-            (_best_view if view == tr.RP_BEST else _profit_view)(*period)
+            show = {tr.RP_BEST: _best_view, tr.RP_SUPPLIERS: report_costs.suppliers_view,
+                    tr.RP_PRICES: report_costs.prices_view,
+                    tr.RP_EXPENSES: report_costs.expenses_view}.get(view, _profit_view)
+            show(*period)
     st.page_link("views/home.py", label=f"⬅ {texts.BACK_HOME}")
 
 
